@@ -1,0 +1,468 @@
+import type {
+  WorkshopFontId,
+  WorkshopGameItem,
+  WorkshopThemeConfig,
+  WorkshopThemeItem,
+} from '../types';
+
+export const THEME_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
+export const STICKER_PACK_COOLDOWN_MS = 2 * 60 * 60 * 1000; // 2 hours
+export const GAME_COOLDOWN_MS = 2 * 60 * 60 * 1000; // 2 hours
+
+export const WORKSHOP_FONT_STACKS: Record<WorkshopFontId, string> = {
+  inter: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+  playfair: "'Playfair Display', Georgia, serif",
+  mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+  rounded: "'Nunito', -apple-system, system-ui, sans-serif",
+  editorial: "'Merriweather', Georgia, 'Times New Roman', serif",
+  space: "'Space Grotesk', 'Inter', system-ui, sans-serif",
+};
+
+export const WORKSHOP_FONT_LABELS: Record<WorkshopFontId, string> = {
+  inter: 'Inter (Moderna)',
+  playfair: 'Playfair (Elegante)',
+  mono: 'JetBrains Mono (Código)',
+  rounded: 'Nunito (Redondeada)',
+  editorial: 'Merriweather (Editorial)',
+  space: 'Space Grotesk (Futurista)',
+};
+
+export interface WorkshopWallpaperPreset {
+  id: string;
+  label: string;
+  value: string;
+  isLight?: boolean;
+}
+
+export const WORKSHOP_WALLPAPER_PRESETS: WorkshopWallpaperPreset[] = [
+  { id: 'none', label: 'Sin fondo', value: '' },
+  {
+    id: 'obsidian_mesh',
+    label: 'Obsidiana',
+    value:
+      'radial-gradient(circle at 18% 12%, rgba(255,255,255,0.14) 0%, transparent 40%), radial-gradient(circle at 82% 85%, rgba(120,120,135,0.22) 0%, transparent 48%), linear-gradient(155deg, #101014 0%, #030305 55%, #0b0b0f 100%)',
+  },
+  {
+    id: 'aurora_boreal',
+    label: 'Aurora',
+    value:
+      'radial-gradient(ellipse at 20% 10%, rgba(56,189,248,0.45) 0%, transparent 46%), radial-gradient(ellipse at 85% 32%, rgba(45,212,191,0.34) 0%, transparent 44%), radial-gradient(ellipse at 50% 95%, rgba(14,116,144,0.48) 0%, transparent 55%), linear-gradient(180deg, #041019 0%, #071b2a 55%, #05111a 100%)',
+  },
+  {
+    id: 'gold_velvet',
+    label: 'Oro noir',
+    value:
+      'radial-gradient(circle at 78% 16%, rgba(234,179,8,0.34) 0%, transparent 42%), radial-gradient(circle at 15% 88%, rgba(180,83,9,0.28) 0%, transparent 48%), linear-gradient(145deg, #1c1409 0%, #090705 58%, #161006 100%)',
+  },
+  {
+    id: 'cyber_matrix',
+    label: 'Terminal',
+    value:
+      'linear-gradient(rgba(74,222,128,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(74,222,128,0.08) 1px, transparent 1px), radial-gradient(circle at 50% 18%, rgba(34,197,94,0.28) 0%, transparent 52%), linear-gradient(180deg, #020804 0%, #041108 100%)',
+  },
+  {
+    id: 'sakura_dusk',
+    label: 'Rosa dusk',
+    value:
+      'radial-gradient(circle at 18% 18%, rgba(244,114,182,0.42) 0%, transparent 45%), radial-gradient(circle at 86% 74%, rgba(192,132,252,0.34) 0%, transparent 48%), linear-gradient(160deg, #210a1a 0%, #100610 56%, #1f0d24 100%)',
+  },
+  {
+    id: 'ivory_paper',
+    label: 'Marfil',
+    isLight: true,
+    value:
+      'radial-gradient(circle at 15% 12%, rgba(255,255,255,0.95) 0%, transparent 48%), radial-gradient(circle at 85% 82%, rgba(214,205,188,0.55) 0%, transparent 52%), linear-gradient(155deg, #faf8f2 0%, #ebe6da 55%, #f5f2ea 100%)',
+  },
+  {
+    id: 'violet_nebula',
+    label: 'Nebulosa',
+    value:
+      'radial-gradient(circle at 25% 20%, rgba(167,139,250,0.46) 0%, transparent 46%), radial-gradient(circle at 80% 80%, rgba(236,72,153,0.28) 0%, transparent 48%), linear-gradient(150deg, #0f0a21 0%, #070510 55%, #160c2b 100%)',
+  },
+  {
+    id: 'sunset_ember',
+    label: 'Atardecer',
+    value:
+      'radial-gradient(circle at 50% 8%, rgba(251,146,60,0.48) 0%, transparent 46%), radial-gradient(circle at 15% 82%, rgba(244,63,94,0.32) 0%, transparent 48%), linear-gradient(170deg, #23100d 0%, #12080d 55%, #1e0d12 100%)',
+  },
+];
+
+export function isWallpaperImageUrl(wallpaper?: string): boolean {
+  if (!wallpaper) return false;
+  const trimmed = wallpaper.trim();
+  return /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(trimmed) || /^https?:\/\//i.test(trimmed);
+}
+
+export function resolveWallpaperCssValue(wallpaper?: string): string {
+  if (!wallpaper) return 'none';
+  const trimmed = wallpaper.trim();
+  if (!trimmed) return 'none';
+  if (isWallpaperImageUrl(trimmed)) {
+    const safe = trimmed.replace(/"/g, '%22');
+    return `url("${safe}")`;
+  }
+  return trimmed;
+}
+
+export function formatCooldownRemaining(ms: number): string {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  if (totalSec <= 0) return '';
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  if (hrs > 0) return `${hrs}h ${String(mins).padStart(2, '0')}m`;
+  if (mins > 0) return `${mins}m ${String(secs).padStart(2, '0')}s`;
+  return `${secs}s`;
+}
+
+export function applyWorkshopThemeToDocument(theme: WorkshopThemeItem | null) {
+  const root = document.documentElement;
+  const body = document.body;
+  const vars = [
+    '--bg-pure',
+    '--glass-bg',
+    '--glass-bg-solid',
+    '--glass-bg-elevated',
+    '--glass-border',
+    '--glass-border-soft',
+    '--bubble-their-bg',
+    '--bubble-their-border',
+    '--bubble-their-text',
+    '--accent-solid',
+    '--accent-contrast',
+    '--text-primary',
+    '--text-secondary',
+    '--text-muted',
+    '--blur-glass',
+    '--blur-heavy',
+    '--ws-blur',
+    '--font-sans',
+    '--font-serif',
+    '--ws-radius-scale',
+    '--ws-wallpaper-bg',
+    '--ws-wallpaper-size',
+    '--ws-wallpaper-blur',
+    '--ws-wallpaper-dim',
+  ];
+  if (!theme) {
+    vars.forEach((v) => root.style.removeProperty(v));
+    body.removeAttribute('data-ws-icons');
+    body.removeAttribute('data-ws-anim');
+    body.removeAttribute('data-ws-theme');
+    body.removeAttribute('data-ws-wallpaper');
+    body.removeAttribute('data-ws-light');
+    return;
+  }
+  const c: WorkshopThemeConfig = theme.config;
+  const blurVal = Math.max(4, Math.min(28, c.blurPx || 14));
+  const fontStack = WORKSHOP_FONT_STACKS[c.font] || WORKSHOP_FONT_STACKS.inter;
+  const isLight = Boolean(c.isLight);
+
+  root.style.setProperty('--bg-pure', c.bgPure);
+  root.style.setProperty('--glass-bg', c.glassBg);
+  root.style.setProperty('--glass-bg-solid', isLight ? 'rgba(250, 248, 242, 0.94)' : 'rgba(14, 16, 22, 0.92)');
+  root.style.setProperty(
+    '--glass-bg-elevated',
+    isLight ? 'rgba(255, 255, 255, 0.86)' : 'rgba(255, 255, 255, 0.11)'
+  );
+  root.style.setProperty('--glass-border', c.glassBorder);
+  root.style.setProperty('--glass-border-soft', isLight ? 'rgba(24, 24, 27, 0.10)' : 'rgba(255, 255, 255, 0.11)');
+  root.style.setProperty('--bubble-their-bg', c.glassBg);
+  root.style.setProperty('--bubble-their-border', c.glassBorder);
+  root.style.setProperty('--bubble-their-text', c.textPrimary);
+  root.style.setProperty('--accent-solid', c.accentSolid);
+  root.style.setProperty('--accent-contrast', c.accentContrast);
+  root.style.setProperty('--text-primary', c.textPrimary);
+  root.style.setProperty('--text-secondary', c.textSecondary);
+  root.style.setProperty('--text-muted', isLight ? 'rgba(24, 24, 27, 0.56)' : 'rgba(248, 250, 252, 0.52)');
+  root.style.setProperty('--ws-blur', `${blurVal}px`);
+  root.style.setProperty('--blur-glass', `blur(${blurVal}px)`);
+  root.style.setProperty('--blur-heavy', `blur(${Math.min(34, blurVal + 8)}px)`);
+  // Override BOTH sans & serif variables so headings, titles, buttons, and messages all switch font
+  root.style.setProperty('--font-sans', fontStack);
+  root.style.setProperty('--font-serif', fontStack);
+  root.style.setProperty('--ws-radius-scale', String(c.radiusScale || 1));
+
+  const hasWallpaper = Boolean(c.wallpaper && c.wallpaper.trim());
+  if (hasWallpaper) {
+    const wpCss = resolveWallpaperCssValue(c.wallpaper);
+    const isGrid = c.wallpaper!.includes('linear-gradient(') && c.wallpaper!.includes('1px');
+    const isImg = isWallpaperImageUrl(c.wallpaper);
+    const wpBlur = Math.max(0, Math.min(18, c.wallpaperBlur ?? (isImg ? 2 : 0)));
+    const wpDim = Math.max(0, Math.min(0.78, c.wallpaperDim ?? (isImg ? 0.34 : 0.08)));
+    root.style.setProperty('--ws-wallpaper-bg', wpCss);
+    root.style.setProperty(
+      '--ws-wallpaper-size',
+      isGrid ? '28px 28px, 28px 28px, cover, cover' : isImg ? 'cover' : 'cover'
+    );
+    root.style.setProperty('--ws-wallpaper-blur', `${wpBlur}px`);
+    root.style.setProperty(
+      '--ws-wallpaper-dim',
+      isLight ? `rgba(255, 252, 245, ${wpDim})` : `rgba(4, 6, 10, ${wpDim})`
+    );
+    body.setAttribute('data-ws-wallpaper', '1');
+  } else {
+    root.style.removeProperty('--ws-wallpaper-bg');
+    root.style.removeProperty('--ws-wallpaper-size');
+    root.style.removeProperty('--ws-wallpaper-blur');
+    root.style.removeProperty('--ws-wallpaper-dim');
+    body.removeAttribute('data-ws-wallpaper');
+  }
+
+  body.setAttribute('data-ws-icons', c.iconStyle || 'outline');
+  body.setAttribute('data-ws-anim', c.animStyle || 'spring');
+  body.setAttribute('data-ws-theme', theme.id);
+  if (isLight) {
+    body.setAttribute('data-ws-light', '1');
+  } else {
+    body.removeAttribute('data-ws-light');
+  }
+}
+
+export const BUILTIN_WORKSHOP_THEMES: WorkshopThemeItem[] = [
+  {
+    id: 'ws_theme_obsidian',
+    kind: 'theme',
+    title: 'Obsidiana Pura',
+    description: 'Negro profundo con fondo carbonado, fuente Inter y cristal ahumado.',
+    authorId: 'finomessage_team',
+    authorName: 'FinoMessage',
+    createdAt: 1700000001000,
+    builtin: true,
+    config: {
+      bgPure: '#030305',
+      glassBg: 'rgba(18, 18, 22, 0.62)',
+      glassBorder: 'rgba(255, 255, 255, 0.14)',
+      accentSolid: '#f4f4f5',
+      accentContrast: '#09090b',
+      textPrimary: '#f8fafc',
+      textSecondary: 'rgba(248, 250, 252, 0.68)',
+      blurPx: 18,
+      font: 'inter',
+      iconStyle: 'minimal',
+      animStyle: 'spring',
+      radiusScale: 1,
+      isLight: false,
+      wallpaper: WORKSHOP_WALLPAPER_PRESETS[1].value,
+      wallpaperBlur: 0,
+      wallpaperDim: 0.08,
+    },
+  },
+  {
+    id: 'ws_theme_aurora',
+    kind: 'theme',
+    title: 'Aurora Cristal',
+    description: 'Fondo aurora boreal, tipografía Nunito redondeada y blur suave.',
+    authorId: 'finomessage_team',
+    authorName: 'FinoMessage',
+    createdAt: 1700000002000,
+    builtin: true,
+    config: {
+      bgPure: '#07131e',
+      glassBg: 'rgba(14, 38, 56, 0.54)',
+      glassBorder: 'rgba(125, 211, 252, 0.28)',
+      accentSolid: '#38bdf8',
+      accentContrast: '#04121d',
+      textPrimary: '#f0f9ff',
+      textSecondary: 'rgba(186, 230, 253, 0.80)',
+      blurPx: 22,
+      font: 'rounded',
+      iconStyle: 'rounded',
+      animStyle: 'float',
+      radiusScale: 1.15,
+      isLight: false,
+      wallpaper: WORKSHOP_WALLPAPER_PRESETS[2].value,
+      wallpaperBlur: 0,
+      wallpaperDim: 0.06,
+    },
+  },
+  {
+    id: 'ws_theme_gold_noir',
+    kind: 'theme',
+    title: 'Oro Nocturno',
+    description: 'Fondo dorado velvet con fuente Playfair elegante y acentos ámbar.',
+    authorId: 'finomessage_team',
+    authorName: 'FinoMessage',
+    createdAt: 1700000003000,
+    builtin: true,
+    config: {
+      bgPure: '#0d0b08',
+      glassBg: 'rgba(29, 23, 15, 0.62)',
+      glassBorder: 'rgba(234, 179, 8, 0.30)',
+      accentSolid: '#eab308',
+      accentContrast: '#1a1204',
+      textPrimary: '#fefce8',
+      textSecondary: 'rgba(254, 240, 138, 0.74)',
+      blurPx: 16,
+      font: 'playfair',
+      iconStyle: 'bold',
+      animStyle: 'spring',
+      radiusScale: 0.95,
+      isLight: false,
+      wallpaper: WORKSHOP_WALLPAPER_PRESETS[3].value,
+      wallpaperBlur: 0,
+      wallpaperDim: 0.1,
+    },
+  },
+  {
+    id: 'ws_theme_cyber_mono',
+    kind: 'theme',
+    title: 'Terminal Verde',
+    description: 'Cuadrícula matrix esmeralda, fuente JetBrains Mono y respuesta veloz.',
+    authorId: 'finomessage_team',
+    authorName: 'FinoMessage',
+    createdAt: 1700000004000,
+    builtin: true,
+    config: {
+      bgPure: '#050b07',
+      glassBg: 'rgba(10, 26, 16, 0.68)',
+      glassBorder: 'rgba(74, 222, 128, 0.30)',
+      accentSolid: '#4ade80',
+      accentContrast: '#052010',
+      textPrimary: '#ecfdf5',
+      textSecondary: 'rgba(134, 239, 172, 0.76)',
+      blurPx: 10,
+      font: 'mono',
+      iconStyle: 'outline',
+      animStyle: 'snappy',
+      radiusScale: 0.75,
+      isLight: false,
+      wallpaper: WORKSHOP_WALLPAPER_PRESETS[4].value,
+      wallpaperBlur: 0,
+      wallpaperDim: 0.08,
+    },
+  },
+  {
+    id: 'ws_theme_sakura',
+    kind: 'theme',
+    title: 'Rosa Velvet',
+    description: 'Fondo atardecer cereza, fuente Space Grotesk y animaciones fluidas.',
+    authorId: 'finomessage_team',
+    authorName: 'FinoMessage',
+    createdAt: 1700000005000,
+    builtin: true,
+    config: {
+      bgPure: '#160912',
+      glassBg: 'rgba(42, 16, 33, 0.56)',
+      glassBorder: 'rgba(244, 114, 182, 0.30)',
+      accentSolid: '#f472b6',
+      accentContrast: '#2a081b',
+      textPrimary: '#fdf2f8',
+      textSecondary: 'rgba(251, 207, 232, 0.80)',
+      blurPx: 20,
+      font: 'space',
+      iconStyle: 'rounded',
+      animStyle: 'float',
+      radiusScale: 1.18,
+      isLight: false,
+      wallpaper: WORKSHOP_WALLPAPER_PRESETS[5].value,
+      wallpaperBlur: 0,
+      wallpaperDim: 0.06,
+    },
+  },
+  {
+    id: 'ws_theme_ivory',
+    kind: 'theme',
+    title: 'Editorial Marfil',
+    description: 'Fondo papel marfil claro con tipografía Merriweather estilo revista.',
+    authorId: 'finomessage_team',
+    authorName: 'FinoMessage',
+    createdAt: 1700000006000,
+    builtin: true,
+    config: {
+      bgPure: '#f2f1ec',
+      glassBg: 'rgba(255, 255, 255, 0.68)',
+      glassBorder: 'rgba(24, 24, 27, 0.16)',
+      accentSolid: '#18181b',
+      accentContrast: '#fafaf9',
+      textPrimary: '#18181b',
+      textSecondary: 'rgba(24, 24, 27, 0.68)',
+      blurPx: 18,
+      font: 'editorial',
+      iconStyle: 'outline',
+      animStyle: 'spring',
+      radiusScale: 1,
+      isLight: true,
+      wallpaper: WORKSHOP_WALLPAPER_PRESETS[6].value,
+      wallpaperBlur: 0,
+      wallpaperDim: 0.04,
+    },
+  },
+];
+
+export const BUILTIN_WORKSHOP_GAMES: WorkshopGameItem[] = [
+  {
+    id: 'ws_game_trivia_fast',
+    kind: 'game',
+    title: 'Trivia Express',
+    description: 'Preguntas rápidas de cultura general, ciencia y videojuegos para tus chats.',
+    authorId: 'finomessage_team',
+    authorName: 'FinoMessage',
+    createdAt: 1700000010000,
+    builtin: true,
+    template: 'trivia',
+    triviaQuestions: [
+      {
+        q: '¿Cuál es el planeta más grande del sistema solar?',
+        options: ['Saturno', 'Júpiter', 'Neptuno', 'Marte'],
+        correctIdx: 1,
+      },
+      {
+        q: '¿Cuántos lados tiene un hexágono?',
+        options: ['5', '6', '7', '8'],
+        correctIdx: 1,
+      },
+      {
+        q: '¿Qué videojuego popularizó las carreras con caparazones?',
+        options: ['Need for Speed', 'Mario Kart', 'Gran Turismo', 'F-Zero'],
+        correctIdx: 1,
+      },
+      {
+        q: '¿Cuál es el océano más grande de la Tierra?',
+        options: ['Atlántico', 'Índico', 'Pacífico', 'Ártico'],
+        correctIdx: 2,
+      },
+      {
+        q: '¿Qué gas necesitan los humanos para respirar?',
+        options: ['Helio', 'Oxígeno', 'Nitrógeno', 'Neón'],
+        correctIdx: 1,
+      },
+    ],
+  },
+  {
+    id: 'ws_game_truth_dare',
+    kind: 'game',
+    title: 'Verdad o Reto Nocturno',
+    description: 'Mazo de retos y preguntas divertidas para romper el hielo en grupos o DMs.',
+    authorId: 'finomessage_team',
+    authorName: 'FinoMessage',
+    createdAt: 1700000011000,
+    builtin: true,
+    template: 'truth_dare',
+    prompts: [
+      'VERDAD: ¿Cuál fue tu último emoji usado y por qué?',
+      'RETO: Manda un sticker sonoro haciendo un sonido gracioso.',
+      'VERDAD: ¿Cuál es la canción que nunca te cansas de escuchar?',
+      'RETO: Escribe tu próximo mensaje usando solo mayúsculas y 3 emojis.',
+      'VERDAD: ¿Qué superpoder elegirías por un día?',
+      'RETO: Manda una caja de regalo sorpresa a alguien del chat.',
+    ],
+  },
+  {
+    id: 'ws_game_words',
+    kind: 'game',
+    title: 'Adivina la Palabra',
+    description: 'Descubre la palabra secreta usando la pista antes de quedarte sin intentos.',
+    authorId: 'finomessage_team',
+    authorName: 'FinoMessage',
+    createdAt: 1700000012000,
+    builtin: true,
+    template: 'word_guess',
+    words: [
+      { word: 'TURBO', hint: 'Aceleración extra en una carrera de karts' },
+      { word: 'REGALO', hint: 'Viene envuelto en una caja con moño' },
+      { word: 'MUSICA', hint: 'Suena en tus audífonos o de fondo en la app' },
+      { word: 'CRISTAL', hint: 'Transparente, brillante y con efecto blur' },
+    ],
+  },
+];
