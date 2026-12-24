@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { TransportMode } from '../types';
 
 export const POU_DARK_JOKES = [
+  'Mido 1.80, leo literatura feminista y tomo matcha ozi ozi 🍵.',
   'Se fue la luz otra vez... tranquilo, al menos tus mensajes aquí siguen vivos, no como mi batería al 1%.',
   'El doctor me dijo que me quedan 3 meses de vida. Le pregunté si podía pagarle en cuotas y me dio 6 meses más.',
   '¿Cuál es la diferencia entre tu Wi-Fi y un fantasma? El fantasma al menos aparece de vez en cuando.',
@@ -37,7 +38,7 @@ export const PouAssistant: React.FC<PouAssistantProps> = ({
 }) => {
   const [bubbleVisible, setBubbleVisible] = useState(false);
   const [bubbleText, setBubbleText] = useState(
-    '¡Hola! Soy Pou. Tócame para un chiste de humor negro.'
+    'Mido 1.80, leo literatura feminista y tomo matcha ozi ozi 🍵'
   );
   const [showGuideBtn, setShowGuideBtn] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -66,6 +67,10 @@ export const PouAssistant: React.FC<PouAssistantProps> = ({
   });
 
   const getNextDarkJoke = () => {
+    if (lastJokeIdxRef.current === -1) {
+      lastJokeIdxRef.current = 0;
+      return POU_DARK_JOKES[0];
+    }
     let idx = Math.floor(Math.random() * POU_DARK_JOKES.length);
     if (idx === lastJokeIdxRef.current) idx = (idx + 1) % POU_DARK_JOKES.length;
     lastJokeIdxRef.current = idx;
@@ -271,6 +276,19 @@ export const PouAssistant: React.FC<PouAssistantProps> = ({
           {answerText && <div className="pou-guide-answer">{answerText}</div>}
 
           <div className="pou-guide-chips">
+            <button
+              type="button"
+              className="pou-guide-btn glass-interactive"
+              onClick={() => {
+                setMoodTitle('Datos de Pou');
+                setAnswerText('Mido 1.80, leo literatura feminista y tomo matcha ozi ozi 🍵.');
+                animateMouth(1600);
+              }}
+            >
+              <span>Preséntate, Pou</span>
+              <span>›</span>
+            </button>
+
             <button
               type="button"
               className="pou-guide-btn glass-interactive"

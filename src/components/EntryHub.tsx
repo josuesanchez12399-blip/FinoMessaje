@@ -6,6 +6,8 @@ import type {
   ProfileData,
   TransportMode,
   UserStatusItem,
+  WorkshopIconPackItem,
+  WorkshopIconSlots,
 } from '../types';
 import { CLIENT_ID, computeDmRoomCode, formatChatTimeShort, sanitizeRoom } from '../utils/media';
 import { MiniAvatar } from './Avatar';
@@ -36,6 +38,7 @@ interface EntryHubProps {
   onOpenTutorial: () => void;
   onOpenFavorites: () => void;
   onOpenWorkshop?: () => void;
+  activeIconPack?: WorkshopIconPackItem | null;
   pendingMailCount?: number;
   onOpenMail?: () => void;
   visibleStatuses?: UserStatusItem[];
@@ -87,6 +90,7 @@ export const EntryHub: React.FC<EntryHubProps> = ({
   onOpenTutorial,
   onOpenFavorites,
   onOpenWorkshop,
+  activeIconPack = null,
   pendingMailCount = 0,
   onOpenMail,
   visibleStatuses = [],
@@ -102,6 +106,15 @@ export const EntryHub: React.FC<EntryHubProps> = ({
   const [activeTab, setActiveTab] = useState<'chats' | 'contacts' | 'rooms'>('chats');
   const [chatsSearch, setChatsSearch] = useState('');
   const [contactsSearch, setContactsSearch] = useState('');
+
+  const renderSlotIcon = (slot: keyof WorkshopIconSlots, fallback: React.ReactNode) => {
+    const val = activeIconPack?.customIcons?.[slot]?.trim();
+    if (!val) return fallback;
+    if (val.startsWith('data:image/')) {
+      return <img src={val} alt="" className="ws-custom-icon-img" />;
+    }
+    return <span style={{ fontSize: '0.96rem', lineHeight: 1 }}>{val}</span>;
+  };
 
   const chatsList = useMemo(() => {
     interface ChatListItem {
@@ -288,11 +301,14 @@ export const EntryHub: React.FC<EntryHubProps> = ({
               color: bgmPlayingNow ? 'var(--accent-contrast)' : undefined,
             }}
           >
-            <svg viewBox="0 0 24 24">
-              <path d="M9 18V5l12-2v13" />
-              <circle cx="6" cy="18" r="3" />
-              <circle cx="18" cy="16" r="3" />
-            </svg>
+            {renderSlotIcon(
+              'music',
+              <svg viewBox="0 0 24 24">
+                <path d="M9 18V5l12-2v13" />
+                <circle cx="6" cy="18" r="3" />
+                <circle cx="18" cy="16" r="3" />
+              </svg>
+            )}
           </button>
 
           {onOpenMail && (
@@ -310,10 +326,13 @@ export const EntryHub: React.FC<EntryHubProps> = ({
                 minHeight: '36px',
               }}
             >
-              <svg viewBox="0 0 24 24">
-                <rect x="3" y="5" width="18" height="14" rx="2" />
-                <polyline points="3 7 12 13 21 7" />
-              </svg>
+              {renderSlotIcon(
+                'mail',
+                <svg viewBox="0 0 24 24">
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
+                  <polyline points="3 7 12 13 21 7" />
+                </svg>
+              )}
               {pendingMailCount > 0 && (
                 <span className="mail-badge-dot">{pendingMailCount > 9 ? '9+' : pendingMailCount}</span>
               )}
@@ -327,8 +346,10 @@ export const EntryHub: React.FC<EntryHubProps> = ({
               type="button"
               aria-label="Workshop de mods"
               onClick={onOpenWorkshop}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             >
-              Mods
+              {activeIconPack?.customIcons?.mods && renderSlotIcon('mods', null)}
+              <span>Mods</span>
             </button>
           )}
 
@@ -349,10 +370,13 @@ export const EntryHub: React.FC<EntryHubProps> = ({
             aria-label="Configuración"
             onClick={onOpenSettings}
           >
-            <svg viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-            </svg>
+            {renderSlotIcon(
+              'settings',
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+            )}
           </button>
 
           <button
@@ -362,11 +386,14 @@ export const EntryHub: React.FC<EntryHubProps> = ({
             aria-label="Ver tutorial"
             onClick={onOpenTutorial}
           >
-            <svg viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M9.5 9a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8" />
-              <circle cx="12" cy="16.8" r="0.6" fill="currentColor" stroke="none" />
-            </svg>
+            {renderSlotIcon(
+              'tutorial',
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M9.5 9a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8" />
+                <circle cx="12" cy="16.8" r="0.6" fill="currentColor" stroke="none" />
+              </svg>
+            )}
           </button>
         </div>
       </div>

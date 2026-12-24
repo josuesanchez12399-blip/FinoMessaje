@@ -8,6 +8,7 @@ import type {
   RpsChoice,
 } from '../types';
 import { CLIENT_ID } from '../utils/media';
+import { useLandscapeLock } from '../utils/useLandscapeLock';
 
 const MEMORY_SYMBOLS = ['⚡', '🔥', '💎', '🌙', '🎯', '🚀', '🍀', '⭐'];
 
@@ -441,10 +442,13 @@ export const MiniGamesModal: React.FC<MiniGamesModalProps> = ({
   );
 
   const showPicker = !activeMatch || activeMatch.status === 'LEFT';
+  const { isPortrait, forceCssLandscape, toggleCssRotation, landscapeClass } = useLandscapeLock(
+    open && !showPicker
+  );
 
   return (
     <div
-      className={`overlay-backdrop${open ? ' open' : ''}`}
+      className={`overlay-backdrop${open ? ' open' : ''}${!showPicker ? ` game-landscape-backdrop${landscapeClass}` : ''}`}
       role="dialog"
       aria-modal="true"
       aria-label="Minijuegos para 2 jugadores"
@@ -452,22 +456,38 @@ export const MiniGamesModal: React.FC<MiniGamesModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-sheet-card" style={{ maxWidth: '460px' }}>
+      <div
+        className={`glass-sheet-card${!showPicker ? ' game-landscape-card' : ''}`}
+        style={{ maxWidth: !showPicker ? '680px' : '460px' }}
+      >
         <div className="sheet-header">
           <h2 className="sheet-title">
             {showPicker ? 'Minijuegos de 2' : getMiniGameTitle(activeMatch.gameId)}
           </h2>
-          <button
-            className="icon-circle-btn glass-interactive"
-            type="button"
-            aria-label="Cerrar"
-            onClick={onClose}
-          >
-            <svg viewBox="0 0 24 24">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            {!showPicker && isPortrait && (
+              <button
+                className="icon-circle-btn glass-interactive"
+                type="button"
+                aria-label={forceCssLandscape ? 'Cambiar a vertical' : 'Girar horizontal'}
+                title={forceCssLandscape ? 'Horizontal activo' : 'Girar horizontal'}
+                onClick={toggleCssRotation}
+              >
+                <span style={{ fontSize: '0.95rem', fontWeight: 700 }}>↻</span>
+              </button>
+            )}
+            <button
+              className="icon-circle-btn glass-interactive"
+              type="button"
+              aria-label="Cerrar"
+              onClick={onClose}
+            >
+              <svg viewBox="0 0 24 24">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
         </div>
 
         {/* LOBBY: CHOOSE PARTNER & MINIGAME */}

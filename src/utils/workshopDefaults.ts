@@ -1,11 +1,13 @@
 import type {
   WorkshopFontId,
   WorkshopGameItem,
+  WorkshopIconPackItem,
   WorkshopThemeConfig,
   WorkshopThemeItem,
 } from '../types';
 
 export const THEME_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
+export const ICON_PACK_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
 export const STICKER_PACK_COOLDOWN_MS = 2 * 60 * 60 * 1000; // 2 hours
 export const GAME_COOLDOWN_MS = 2 * 60 * 60 * 1000; // 2 hours
 
@@ -143,6 +145,10 @@ export function applyWorkshopThemeToDocument(theme: WorkshopThemeItem | null) {
     '--ws-wallpaper-size',
     '--ws-wallpaper-blur',
     '--ws-wallpaper-dim',
+    '--ws-glass-sat',
+    '--ws-glass-highlight',
+    '--ws-glass-shadow',
+    '--ws-anim-duration',
   ];
   if (!theme) {
     vars.forEach((v) => root.style.removeProperty(v));
@@ -154,7 +160,23 @@ export function applyWorkshopThemeToDocument(theme: WorkshopThemeItem | null) {
     return;
   }
   const c: WorkshopThemeConfig = theme.config;
-  const blurVal = Math.max(4, Math.min(28, c.blurPx || 14));
+  const blurVal = Math.max(4, Math.min(32, c.blurPx || 18));
+  const satVal = Math.max(100, Math.min(220, c.glassSat ?? 165));
+  const hlVal = Math.max(0, Math.min(0.6, c.glassHighlight ?? (c.isLight ? 0.52 : 0.28)));
+  const depthShadow =
+    c.glassDepth === 'flat'
+      ? 'none'
+      : c.glassDepth === 'deep'
+      ? `inset 0 1px 1px rgba(255,255,255,${hlVal}), inset 0 -1px 0 rgba(255,255,255,${Math.max(0.05, hlVal * 0.25)}), 0 18px 42px rgba(0,0,0,0.46)`
+      : `inset 0 1px 1px rgba(255,255,255,${hlVal}), 0 10px 26px rgba(0,0,0,0.28)`;
+  const animDur =
+    c.animSpeed === 'instant'
+      ? '0.06s'
+      : c.animSpeed === 'snappy'
+      ? '0.18s'
+      : c.animSpeed === 'relaxed'
+      ? '0.44s'
+      : '0.30s';
   const fontStack = WORKSHOP_FONT_STACKS[c.font] || WORKSHOP_FONT_STACKS.inter;
   const isLight = Boolean(c.isLight);
 
@@ -176,8 +198,12 @@ export function applyWorkshopThemeToDocument(theme: WorkshopThemeItem | null) {
   root.style.setProperty('--text-secondary', c.textSecondary);
   root.style.setProperty('--text-muted', isLight ? 'rgba(24, 24, 27, 0.56)' : 'rgba(248, 250, 252, 0.52)');
   root.style.setProperty('--ws-blur', `${blurVal}px`);
-  root.style.setProperty('--blur-glass', `blur(${blurVal}px)`);
-  root.style.setProperty('--blur-heavy', `blur(${Math.min(34, blurVal + 8)}px)`);
+  root.style.setProperty('--ws-glass-sat', `${satVal}%`);
+  root.style.setProperty('--ws-glass-highlight', `rgba(255, 255, 255, ${hlVal})`);
+  root.style.setProperty('--ws-glass-shadow', depthShadow);
+  root.style.setProperty('--ws-anim-duration', animDur);
+  root.style.setProperty('--blur-glass', `blur(${blurVal}px) saturate(${satVal}%)`);
+  root.style.setProperty('--blur-heavy', `blur(${Math.min(36, blurVal + 8)}px) saturate(${Math.min(230, satVal + 15)}%)`);
   // Override BOTH sans & serif variables so headings, titles, buttons, and messages all switch font
   root.style.setProperty('--font-sans', fontStack);
   root.style.setProperty('--font-serif', fontStack);
@@ -218,6 +244,109 @@ export function applyWorkshopThemeToDocument(theme: WorkshopThemeItem | null) {
     body.removeAttribute('data-ws-light');
   }
 }
+
+export function applyWorkshopIconPackToDocument(pack: WorkshopIconPackItem | null) {
+  const root = document.documentElement;
+  const body = document.body;
+  const vars = [
+    '--ws-icon-radius',
+    '--ws-icon-stroke',
+    '--ws-icon-tint',
+    '--ws-icon-glow',
+  ];
+  if (!pack) {
+    vars.forEach((v) => root.style.removeProperty(v));
+    body.removeAttribute('data-ws-iconpack');
+    body.removeAttribute('data-ws-icon-shape');
+    return;
+  }
+  const radius =
+    pack.shape === 'sharp' ? '8px' : pack.shape === 'squircle' ? '13px' : '999px';
+  root.style.setProperty('--ws-icon-radius', radius);
+  root.style.setProperty('--ws-icon-stroke', String(Math.max(1.1, Math.min(3, pack.strokeWidth || 1.8))));
+  if (pack.tintColor) {
+    root.style.setProperty('--ws-icon-tint', pack.tintColor);
+  } else {
+    root.style.removeProperty('--ws-icon-tint');
+  }
+  root.style.setProperty(
+    '--ws-icon-glow',
+    pack.glow && pack.tintColor ? `0 0 12px ${pack.tintColor}55` : 'none'
+  );
+  body.setAttribute('data-ws-iconpack', pack.id);
+  body.setAttribute('data-ws-icon-shape', pack.shape);
+}
+
+export const BUILTIN_WORKSHOP_ICON_PACKS: WorkshopIconPackItem[] = [
+  {
+    id: 'ws_icons_liquid',
+    kind: 'icon_pack',
+    title: 'Liquid Clásico',
+    description: 'Íconos circulares translúcidos con trazo equilibrado y reflejo de cristal.',
+    authorId: 'finomessage_team',
+    authorName: 'FinoMessage',
+    createdAt: 1700000021000,
+    builtin: true,
+    shape: 'circle',
+    strokeWidth: 1.8,
+    glow: false,
+  },
+  {
+    id: 'ws_icons_neon',
+    kind: 'icon_pack',
+    title: 'Cristal Neón',
+    description: 'Forma squircle con brillo cian suave y contornos futuristas.',
+    authorId: 'finomessage_team',
+    authorName: 'FinoMessage',
+    createdAt: 1700000022000,
+    builtin: true,
+    shape: 'squircle',
+    strokeWidth: 2.0,
+    tintColor: '#38bdf8',
+    glow: true,
+    customIcons: {
+      music: '🎧',
+      mail: '💌',
+      mods: '✨',
+      settings: '🎛️',
+      tutorial: '💡',
+    },
+  },
+  {
+    id: 'ws_icons_minimal',
+    kind: 'icon_pack',
+    title: 'Minimal Editorial',
+    description: 'Trazo ultradelgado en marcos rectos sobrios estilo galería.',
+    authorId: 'finomessage_team',
+    authorName: 'FinoMessage',
+    createdAt: 1700000023000,
+    builtin: true,
+    shape: 'sharp',
+    strokeWidth: 1.35,
+    glow: false,
+  },
+  {
+    id: 'ws_icons_pop',
+    kind: 'icon_pack',
+    title: 'Bold Pop',
+    description: 'Íconos expresivos con emojis vibrantes, trazo grueso y esquinas suaves.',
+    authorId: 'finomessage_team',
+    authorName: 'FinoMessage',
+    createdAt: 1700000024000,
+    builtin: true,
+    shape: 'squircle',
+    strokeWidth: 2.4,
+    tintColor: '#f472b6',
+    glow: true,
+    customIcons: {
+      music: '🎵',
+      mail: '📬',
+      mods: '🧩',
+      settings: '⚙️',
+      tutorial: '❓',
+    },
+  },
+];
 
 export const BUILTIN_WORKSHOP_THEMES: WorkshopThemeItem[] = [
   {
@@ -464,5 +593,41 @@ export const BUILTIN_WORKSHOP_GAMES: WorkshopGameItem[] = [
       { word: 'MUSICA', hint: 'Suena en tus audífonos o de fondo en la app' },
       { word: 'CRISTAL', hint: 'Transparente, brillante y con efecto blur' },
     ],
+  },
+  {
+    id: 'ws_game_duel_1v1',
+    kind: 'game',
+    title: 'Armas 1v1 Arena',
+    description: 'Duelo táctico con Pistola Láser, Escopeta Plasma y Francotirador. ¡2P local o vs Bot!',
+    authorId: 'finomessage_team',
+    authorName: 'FinoMessage',
+    createdAt: 1700000015000,
+    builtin: true,
+    players: '1v1',
+    template: 'duel1v1',
+  },
+  {
+    id: 'ws_game_pong_1v1',
+    kind: 'game',
+    title: 'Pong Neon 1v1',
+    description: 'Clásico duelo ultrarrápido de paletas para 2 jugadores o contra la CPU.',
+    authorId: 'finomessage_team',
+    authorName: 'FinoMessage',
+    createdAt: 1700000014000,
+    builtin: true,
+    players: '1v1',
+    template: 'pong1v1',
+  },
+  {
+    id: 'ws_game_penalties_1v1',
+    kind: 'game',
+    title: 'Penaltis 1v1',
+    description: 'Turnos de tiro y portero en tanda de penaltis para retar a tu amigo.',
+    authorId: 'finomessage_team',
+    authorName: 'FinoMessage',
+    createdAt: 1700000013000,
+    builtin: true,
+    players: '1v1',
+    template: 'penalties1v1',
   },
 ];

@@ -26,6 +26,7 @@ import type {
   UserStatusItem,
   WorkshopCooldowns,
   WorkshopGameItem,
+  WorkshopIconPackItem,
   WorkshopItem,
   WorkshopThemeItem,
 } from './types';
@@ -99,10 +100,14 @@ import {
 import { KartRace3D } from './components/KartRace3D';
 import { WorkshopModal } from './components/WorkshopModal';
 import { CustomGamePlayModal } from './components/CustomGamePlayModal';
+import { Duel1v1GameModal } from './components/Duel1v1GameModal';
 import {
+  applyWorkshopIconPackToDocument,
   applyWorkshopThemeToDocument,
+  BUILTIN_WORKSHOP_ICON_PACKS,
   BUILTIN_WORKSHOP_THEMES,
   GAME_COOLDOWN_MS,
+  ICON_PACK_COOLDOWN_MS,
   STICKER_PACK_COOLDOWN_MS,
   THEME_COOLDOWN_MS,
 } from './utils/workshopDefaults';
@@ -115,6 +120,8 @@ export function App() {
   // Local media Blob URLs
   const [wallpaperVideoUrl, setWallpaperVideoUrl] = useState('');
   const [callWallpaperVideoUrl, setCallWallpaperVideoUrl] = useState('');
+  const [menuWallpaperVideoUrl, setMenuWallpaperVideoUrl] = useState('');
+  const [activeThemeVideoUrl, setActiveThemeVideoUrl] = useState('');
   const [customBgmUrl, setCustomBgmUrl] = useState('');
   const [myBannerVideoUrl, setMyBannerVideoUrl] = useState('');
   const [myAvatarVideoUrl, setMyAvatarVideoUrl] = useState('');
@@ -207,10 +214,12 @@ export function App() {
   const [workshopItems, setWorkshopItems] = useState<WorkshopItem[]>([]);
   const [workshopDownloadedIds, setWorkshopDownloadedIds] = useState<Set<string>>(() => new Set());
   const [activeWorkshopThemeId, setActiveWorkshopThemeId] = useState<string | null>(null);
+  const [activeWorkshopIconPackId, setActiveWorkshopIconPackId] = useState<string | null>(null);
   const [workshopCooldowns, setWorkshopCooldowns] = useState<WorkshopCooldowns>({
     lastThemeAt: 0,
     lastStickerPackAt: 0,
     lastGameAt: 0,
+    lastIconPackAt: 0,
   });
   const [activeCustomGame, setActiveCustomGame] = useState<WorkshopGameItem | null>(null);
 
@@ -1476,9 +1485,11 @@ export function App() {
           savedWsItems,
           savedWsDownloaded,
           savedWsActiveTheme,
+          savedWsActiveIconPack,
           savedWsCooldowns,
           wpUrl,
           callWpUrl,
+          menuWpUrl,
           bgmUrl,
           banUrl,
           avUrl,
@@ -1496,9 +1507,11 @@ export function App() {
           FinoDB.getKV<WorkshopItem[]>('ws_items_v1'),
           FinoDB.getKV<string[]>('ws_downloaded_v1'),
           FinoDB.getKV<string | null>('ws_active_theme_v1'),
+          FinoDB.getKV<string | null>('ws_active_iconpack_v1'),
           FinoDB.getKV<WorkshopCooldowns>('ws_cooldowns_v1'),
           FinoDB.getMediaUrl('wallpaper_video'),
           FinoDB.getMediaUrl('call_wallpaper_video'),
+          FinoDB.getMediaUrl('menu_wallpaper_video'),
           FinoDB.getMediaUrl('bgm_audio'),
           FinoDB.getMediaUrl('banner_video'),
           FinoDB.getMediaUrl('avatar_video'),
@@ -1553,6 +1566,7 @@ export function App() {
             lastThemeAt: Number(savedWsCooldowns.lastThemeAt || 0),
             lastStickerPackAt: Number(savedWsCooldowns.lastStickerPackAt || 0),
             lastGameAt: Number(savedWsCooldowns.lastGameAt || 0),
+            lastIconPackAt: Number(savedWsCooldowns.lastIconPackAt || 0),
           });
         }
         if (savedWsActiveTheme) {
@@ -1566,6 +1580,19 @@ export function App() {
           if (found) {
             setActiveWorkshopThemeId(found.id);
             applyWorkshopThemeToDocument(found);
+          }
+        }
+        if (savedWsActiveIconPack) {
+          const allI = [
+            ...BUILTIN_WORKSHOP_ICON_PACKS,
+            ...(Array.isArray(savedWsItems)
+              ? savedWsItems.filter((x): x is WorkshopIconPackItem => x.kind === 'icon_pack')
+              : []),
+          ];
+          const foundIcon = allI.find((p) => p.id === savedWsActiveIconPack) || null;
+          if (foundIcon) {
+            setActiveWorkshopIconPackId(foundIcon.id);
+            applyWorkshopIconPackToDocument(foundIcon);
           }
         }
 
@@ -1582,6 +1609,7 @@ export function App() {
 
         setWallpaperVideoUrl(wpUrl);
         setCallWallpaperVideoUrl(callWpUrl);
+        setMenuWallpaperVideoUrl(menuWpUrl);
         setCustomBgmUrl(bgmUrl);
         setMyBannerVideoUrl(banUrl);
         setMyAvatarVideoUrl(avUrl);
@@ -3127,6 +3155,70 @@ export function App() {
     [showToast]
   );
 
+  // Resolve active Workshop theme vertical video wallpaper (data URL or local FinoDB blob)
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeWorkshopThemeId) {
+      setActiveThemeVideoUrl('');
+      return;
+    }
+    const found =
+      BUILTIN_WORKSHOP_THEMES.find((t) => t.id === activeWorkshopThemeId) ||
+      workshopItems.find(
+        (it): it is WorkshopThemeItem => it.kind === 'theme' && it.id === activeWorkshopThemeId
+      ) ||
+      null;
+    const raw = found?.config.wallpaperVideo || '';
+    if (!raw) {
+      setActiveThemeVideoUrl('');
+      return;
+    }
+    if (raw.startsWith('data:video/') || raw.startsWith('http')) {
+      setActiveThemeVideoUrl(raw);
+      return;
+    }
+    if (raw.startsWith('local:')) {
+      const key = raw.slice('local:'.length);
+      FinoDB.getMediaUrl(key).then((url) => {
+        if (!cancelled) setActiveThemeVideoUrl(url || '');
+      });
+    } else {
+      setActiveThemeVideoUrl('');
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [activeWorkshopThemeId, workshopItems]);
+
+  const handleApplyWorkshopIconPack = useCallback(
+    (pack: WorkshopIconPackItem | null) => {
+      if (!pack) {
+        setActiveWorkshopIconPackId(null);
+        applyWorkshopIconPackToDocument(null);
+        FinoDB.setKV('ws_active_iconpack_v1', null);
+        showToast('Íconos originales restaurados');
+        return;
+      }
+      setActiveWorkshopIconPackId(pack.id);
+      applyWorkshopIconPackToDocument(pack);
+      FinoDB.setKV('ws_active_iconpack_v1', pack.id);
+      showToast(`Íconos aplicados: ${pack.title}`);
+    },
+    [showToast]
+  );
+
+  const activeWorkshopIconPack = useMemo(() => {
+    if (!activeWorkshopIconPackId) return null;
+    const fromBuiltIn = BUILTIN_WORKSHOP_ICON_PACKS.find((p) => p.id === activeWorkshopIconPackId);
+    if (fromBuiltIn) return fromBuiltIn;
+    return (
+      workshopItems.find(
+        (it): it is WorkshopIconPackItem =>
+          it.kind === 'icon_pack' && it.id === activeWorkshopIconPackId
+      ) || null
+    );
+  }, [activeWorkshopIconPackId, workshopItems]);
+
   const handleDownloadWorkshopItem = useCallback(
     async (item: WorkshopItem) => {
       if (!isOnline && !item.builtin) {
@@ -3160,11 +3252,13 @@ export function App() {
         showToast(`Pack "${item.title}" instalado (${newStickers.length} stickers)`);
       } else if (item.kind === 'theme') {
         handleApplyWorkshopTheme(item);
+      } else if (item.kind === 'icon_pack') {
+        handleApplyWorkshopIconPack(item);
       } else if (item.kind === 'game') {
         showToast(`Juego "${item.title}" descargado`);
       }
     },
-    [handleApplyWorkshopTheme, isOnline, showToast]
+    [handleApplyWorkshopIconPack, handleApplyWorkshopTheme, isOnline, showToast]
   );
 
   const handlePublishWorkshopItem = useCallback(
@@ -3172,6 +3266,13 @@ export function App() {
       const now = Date.now();
       if (item.kind === 'theme' && now < workshopCooldowns.lastThemeAt + THEME_COOLDOWN_MS) {
         showToast('Debes esperar 10 minutos entre temas');
+        return;
+      }
+      if (
+        item.kind === 'icon_pack' &&
+        now < (workshopCooldowns.lastIconPackAt || 0) + ICON_PACK_COOLDOWN_MS
+      ) {
+        showToast('Debes esperar 10 minutos entre packs de íconos');
         return;
       }
       if (
@@ -3188,6 +3289,7 @@ export function App() {
       setWorkshopCooldowns((prev) => {
         const next: WorkshopCooldowns = {
           lastThemeAt: item.kind === 'theme' ? now : prev.lastThemeAt,
+          lastIconPackAt: item.kind === 'icon_pack' ? now : prev.lastIconPackAt || 0,
           lastStickerPackAt: item.kind === 'sticker_pack' ? now : prev.lastStickerPackAt,
           lastGameAt: item.kind === 'game' ? now : prev.lastGameAt,
         };
@@ -3882,12 +3984,60 @@ export function App() {
       {/* Hidden Custom BGM Audio Element */}
       <audio ref={bgmAudioElRef} loop preload="auto" style={{ display: 'none' }} />
 
-      {/* Subtle Monochrome Background Glow */}
+      {/* Subtle Monochrome Background Glow + Menu / Theme Wallpapers */}
       <div className="ambient-stage" aria-hidden="true">
         <div className="ambient-orb orb-a" />
         <div className="ambient-orb orb-b" />
         <div className="ambient-orb orb-c" />
         <div className="ambient-wallpaper" />
+        {(!settings.menuWallpaper || settings.menuWallpaper === 'default') &&
+          activeThemeVideoUrl &&
+          !settings.pauseVideos && (
+            <video
+              key={activeThemeVideoUrl}
+              src={activeThemeVideoUrl}
+              autoPlay
+              loop
+              muted
+              playsInline
+              className="ambient-wallpaper-video"
+            />
+          )}
+        {settings.menuWallpaper && settings.menuWallpaper !== 'default' && (
+          <div
+            className={`ambient-menu-wp-layer wp-${settings.menuWallpaper}${
+              settings.menuWallpaper === 'custom' && settings.customMenuWallpaperIsVideo
+                ? ' wp-video'
+                : ''
+            }`}
+            style={
+              settings.menuWallpaper === 'custom' &&
+              !settings.customMenuWallpaperIsVideo &&
+              settings.customMenuWallpaperData
+                ? {
+                    backgroundImage: `url("${settings.customMenuWallpaperData}")`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                  }
+                : undefined
+            }
+          >
+            {settings.menuWallpaper === 'custom' &&
+              settings.customMenuWallpaperIsVideo &&
+              menuWallpaperVideoUrl &&
+              !settings.pauseVideos && (
+                <video
+                  key={menuWallpaperVideoUrl}
+                  src={menuWallpaperVideoUrl}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  className="ambient-wallpaper-video"
+                />
+              )}
+          </div>
+        )}
         <div className="ambient-wallpaper-dim" />
       </div>
 
@@ -3935,6 +4085,7 @@ export function App() {
               transportRef.current?.ensureDirectoryMqtt(buildDirectoryCardPayload(), false);
             }
           }}
+          activeIconPack={activeWorkshopIconPack}
           pendingMailCount={mailRequests.filter((r) => r.status === 'pending').length}
           onOpenMail={() => {
             setMailOpen(true);
@@ -4058,6 +4209,7 @@ export function App() {
         onUpdateSettings={handleUpdateSettings}
         onSetWallpaperVideo={setWallpaperVideoUrl}
         onSetCallWallpaperVideo={setCallWallpaperVideoUrl}
+        onSetMenuWallpaperVideo={setMenuWallpaperVideoUrl}
         onSetCustomBgm={(url, name) => {
           setCustomBgmUrl(url);
           setBgmUserPaused(false);
@@ -4590,21 +4742,35 @@ export function App() {
         communityItems={workshopItems}
         downloadedIds={workshopDownloadedIds}
         activeThemeId={activeWorkshopThemeId}
+        activeIconPackId={activeWorkshopIconPackId}
         cooldowns={workshopCooldowns}
         onClose={() => setWorkshopOpen(false)}
         onDownloadItem={handleDownloadWorkshopItem}
         onApplyTheme={handleApplyWorkshopTheme}
+        onApplyIconPack={handleApplyWorkshopIconPack}
         onPublishItem={handlePublishWorkshopItem}
         onPlayGame={(g) => setActiveCustomGame(g)}
         onToast={showToast}
       />
 
-      <CustomGamePlayModal
-        game={activeCustomGame}
-        canShareToChat={Boolean(inChat && currentRoom)}
-        onClose={() => setActiveCustomGame(null)}
-        onShareTextToChat={(txt) => sendChatPayload({ text: txt })}
-      />
+      {activeCustomGame &&
+      (activeCustomGame.template === 'duel1v1' ||
+        activeCustomGame.template === 'pong1v1' ||
+        activeCustomGame.template === 'penalties1v1') ? (
+        <Duel1v1GameModal
+          game={activeCustomGame}
+          canShareToChat={Boolean(inChat && currentRoom)}
+          onClose={() => setActiveCustomGame(null)}
+          onShareTextToChat={(txt) => sendChatPayload({ text: txt })}
+        />
+      ) : (
+        <CustomGamePlayModal
+          game={activeCustomGame}
+          canShareToChat={Boolean(inChat && currentRoom)}
+          onClose={() => setActiveCustomGame(null)}
+          onShareTextToChat={(txt) => sendChatPayload({ text: txt })}
+        />
+      )}
 
       {/* Send Request with optional short message */}
       <SendRequestModal

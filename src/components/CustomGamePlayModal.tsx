@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { WorkshopGameItem } from '../types';
 import { playGameLoseSound, playGameWinSound } from '../utils/gameAudio';
+import { useLandscapeLock } from '../utils/useLandscapeLock';
 
 interface CustomGamePlayModalProps {
   game: WorkshopGameItem | null;
@@ -15,6 +16,7 @@ export const CustomGamePlayModal: React.FC<CustomGamePlayModalProps> = ({
   onClose,
   onShareTextToChat,
 }) => {
+  const { isPortrait, forceCssLandscape, toggleCssRotation, landscapeClass } = useLandscapeLock(Boolean(game));
   const [idx, setIdx] = useState(0);
   const [score, setScore] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
@@ -39,7 +41,7 @@ export const CustomGamePlayModal: React.FC<CustomGamePlayModalProps> = ({
 
   return (
     <div
-      className="overlay-backdrop open"
+      className={`overlay-backdrop open game-landscape-backdrop${landscapeClass}`}
       role="dialog"
       aria-modal="true"
       aria-label={game.title}
@@ -47,23 +49,36 @@ export const CustomGamePlayModal: React.FC<CustomGamePlayModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-sheet-card" style={{ maxWidth: '420px' }}>
+      <div className="glass-sheet-card game-landscape-card" style={{ maxWidth: '620px' }}>
         <div className="sheet-header">
           <div>
             <h2 className="sheet-title">{game.title}</h2>
             <p className="sheet-subtitle">Por {game.authorName}</p>
           </div>
-          <button
-            className="icon-circle-btn glass-interactive"
-            type="button"
-            aria-label="Cerrar"
-            onClick={onClose}
-          >
-            <svg viewBox="0 0 24 24">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            {isPortrait && (
+              <button
+                className="icon-circle-btn glass-interactive"
+                type="button"
+                aria-label={forceCssLandscape ? 'Cambiar a vertical' : 'Girar horizontal'}
+                title={forceCssLandscape ? 'Horizontal activo' : 'Girar horizontal'}
+                onClick={toggleCssRotation}
+              >
+                <span style={{ fontSize: '0.95rem', fontWeight: 700 }}>↻</span>
+              </button>
+            )}
+            <button
+              className="icon-circle-btn glass-interactive"
+              type="button"
+              aria-label="Cerrar"
+              onClick={onClose}
+            >
+              <svg viewBox="0 0 24 24">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
         </div>
 
         {/* TRIVIA */}

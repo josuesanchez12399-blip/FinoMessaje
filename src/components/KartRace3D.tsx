@@ -11,6 +11,7 @@ import {
   playLapChime,
   playSpinOutSound,
 } from '../utils/gameAudio';
+import { useLandscapeLock } from '../utils/useLandscapeLock';
 
 export type KartItemKind = 'none' | 'turbo' | 'banana' | 'emp';
 
@@ -405,6 +406,7 @@ export const KartRace3D: React.FC<KartRace3DProps> = ({
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const minimapRef = useRef<HTMLCanvasElement | null>(null);
+  const { isPortrait, forceCssLandscape, toggleCssRotation, landscapeClass } = useLandscapeLock(true);
 
   const [countdownText, setCountdownText] = useState<string>('3');
   const [speedKmh, setSpeedKmh] = useState(0);
@@ -847,6 +849,8 @@ export const KartRace3D: React.FC<KartRace3DProps> = ({
       renderer.setSize(w, h);
     };
     window.addEventListener('resize', onResize);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+    ro?.observe(container);
 
     // Minimap precomputed outline
     const drawMinimap = () => {
@@ -1250,6 +1254,7 @@ export const KartRace3D: React.FC<KartRace3DProps> = ({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', onResize);
+      ro?.disconnect();
       envTarget.dispose();
       pmrem.dispose();
       grassTex.dispose();
@@ -1279,7 +1284,7 @@ export const KartRace3D: React.FC<KartRace3DProps> = ({
     heldItem === 'turbo' ? 'TURBO' : heldItem === 'banana' ? 'PLÁTANO' : heldItem === 'emp' ? 'EMP' : 'VACÍO';
 
   return (
-    <div className="kart3d-overlay" role="dialog" aria-modal="true" aria-label="Turbo Kart 3D">
+    <div className={`kart3d-overlay${landscapeClass}`} role="dialog" aria-modal="true" aria-label="Turbo Kart 3D">
       <div ref={mountRef} className="kart3d-canvas-mount" />
 
       {/* Top HUD Bar (solid translucent surfaces, ZERO backdrop-filter over WebGL) */}
@@ -1299,6 +1304,17 @@ export const KartRace3D: React.FC<KartRace3DProps> = ({
         <div className="kart3d-hud-right">
           <canvas ref={minimapRef} width={112} height={96} className="kart3d-minimap" />
           <div className="kart3d-top-btns">
+            {isPortrait && (
+              <button
+                type="button"
+                className="kart3d-mini-btn"
+                onClick={toggleCssRotation}
+                aria-label={forceCssLandscape ? 'Cambiar a vertical' : 'Girar horizontal'}
+                title={forceCssLandscape ? 'Horizontal activo' : 'Girar horizontal'}
+              >
+                ↻
+              </button>
+            )}
             <button
               type="button"
               className="kart3d-mini-btn"

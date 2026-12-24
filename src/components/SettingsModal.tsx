@@ -21,6 +21,7 @@ interface SettingsModalProps {
   onUpdateSettings: (patch: Partial<AppSettings>, toastMsg?: string) => void;
   onSetWallpaperVideo: (url: string) => void;
   onSetCallWallpaperVideo: (url: string) => void;
+  onSetMenuWallpaperVideo: (url: string) => void;
   onSetCustomBgm: (url: string, name: string) => void;
   onClearCustomBgm: () => void;
   onToggleBgmPause: () => void;
@@ -51,6 +52,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onUpdateSettings,
   onSetWallpaperVideo,
   onSetCallWallpaperVideo,
+  onSetMenuWallpaperVideo,
   onSetCustomBgm,
   onClearCustomBgm,
   onToggleBgmPause,
@@ -61,6 +63,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const wallpaperFileRef = useRef<HTMLInputElement | null>(null);
   const callWpFileRef = useRef<HTMLInputElement | null>(null);
+  const menuWpFileRef = useRef<HTMLInputElement | null>(null);
   const bgmFileRef = useRef<HTMLInputElement | null>(null);
   const bgmCardRef = useRef<HTMLDivElement | null>(null);
   const callWpCardRef = useRef<HTMLDivElement | null>(null);
@@ -102,6 +105,45 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       }
     } catch {
       onToast('No se pudo cargar el archivo');
+    }
+  };
+
+  const handleMenuWallpaperFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      if (file.type && file.type.startsWith('video/')) {
+        if (file.size > 40000000) {
+          onToast('Usa un video menor a 40 MB');
+          return;
+        }
+        onToast('Guardando video de fondo del menú…');
+        const url = await FinoDB.saveMediaBlob('menu_wallpaper_video', file);
+        onSetMenuWallpaperVideo(url);
+        onUpdateSettings(
+          {
+            customMenuWallpaperIsVideo: true,
+            customMenuWallpaperData: '',
+            menuWallpaper: 'custom',
+          },
+          'Video de fondo del menú guardado offline'
+        );
+      } else {
+        const maxDim = settings.liteMedia ? 720 : 1080;
+        const data = await compressImageFile(file, maxDim, 0.74, 420000);
+        await FinoDB.deleteMedia('menu_wallpaper_video');
+        onSetMenuWallpaperVideo('');
+        onUpdateSettings(
+          {
+            customMenuWallpaperData: data,
+            customMenuWallpaperIsVideo: false,
+            menuWallpaper: 'custom',
+          },
+          'Fondo del menú guardado offline'
+        );
+      }
+    } catch {
+      onToast('No se pudo cargar el fondo del menú');
     }
   };
 
@@ -218,6 +260,82 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 Claro
               </button>
             </div>
+          </div>
+        </div>
+
+        {/* Menu Wallpaper */}
+        <div className="section-card">
+          <div className="setting-row">
+            <div className="setting-row-text">
+              <h4>Fondo del Menú (Foto / Video vertical)</h4>
+              <p>Cambia el fondo detrás de la pantalla principal y menús.</p>
+            </div>
+            <button
+              type="button"
+              className="mini-chip"
+              onClick={() => {
+                if (menuWpFileRef.current) {
+                  menuWpFileRef.current.value = '';
+                  menuWpFileRef.current.click();
+                }
+              }}
+            >
+              + Foto / Video
+            </button>
+            <input
+              ref={menuWpFileRef}
+              type="file"
+              accept="image/*,video/*"
+              className="hidden"
+              onChange={handleMenuWallpaperFile}
+            />
+          </div>
+          <div className="wallpaper-grid">
+            {(
+              [
+                ['default', 'Tema', { background: '#050505', borderColor: 'rgba(255,255,255,0.2)' }],
+                ['obsidian', 'Obsidiana', { background: 'radial-gradient(#2c2c32,#060608)' }],
+                ['silvergrid', 'Rejilla', { background: '#141418' }],
+                ['silk', 'Seda', { background: 'linear-gradient(135deg,#25272d,#09090b)' }],
+                ['ivory', 'Marfil', { background: 'linear-gradient(135deg,#f4f5f7,#cfd4de)', color: '#141416' }],
+              ] as [ChatWallpaperMode, string, React.CSSProperties][]
+            ).map(([wp, label, style]) => (
+              <button
+                key={wp}
+                type="button"
+                className={`wp-swatch${(settings.menuWallpaper || 'default') === wp ? ' active' : ''}`}
+                style={style}
+                onClick={() => onUpdateSettings({ menuWallpaper: wp }, 'Fondo del menú actualizado')}
+              >
+                {label}
+              </button>
+            ))}
+            <button
+              type="button"
+              className={`wp-swatch${settings.menuWallpaper === 'custom' ? ' active' : ''}`}
+              style={{
+                background: '#2c2c2e',
+                backgroundImage:
+                  !settings.customMenuWallpaperIsVideo && settings.customMenuWallpaperData
+                    ? `url("${settings.customMenuWallpaperData}")`
+                    : undefined,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              }}
+              onClick={() => {
+                if (!settings.customMenuWallpaperData && !settings.customMenuWallpaperIsVideo) {
+                  menuWpFileRef.current?.click();
+                  return;
+                }
+                onUpdateSettings({ menuWallpaper: 'custom' }, 'Fondo del menú actualizado');
+              }}
+            >
+              {settings.customMenuWallpaperIsVideo
+                ? 'Video 9:16'
+                : settings.customMenuWallpaperData
+                ? 'Foto'
+                : 'Foto/Video'}
+            </button>
           </div>
         </div>
 

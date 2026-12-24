@@ -40,6 +40,9 @@ export interface AppSettings {
   callWallpaper: CallWallpaperMode;
   customCallWallpaperData: string;
   customCallWallpaperIsVideo: boolean;
+  menuWallpaper?: ChatWallpaperMode;
+  customMenuWallpaperData?: string;
+  customMenuWallpaperIsVideo?: boolean;
   smooth60Hz: boolean;
   bgmMode: BgmMode;
   bgmVolume: number;
@@ -234,11 +237,13 @@ export interface CustomSticker {
 }
 
 // ---------- WORKSHOP / MODS ----------
-export type WorkshopCategory = 'themes' | 'stickers' | 'games';
+export type WorkshopCategory = 'themes' | 'icons' | 'stickers' | 'games';
 
 export type WorkshopFontId = 'inter' | 'playfair' | 'mono' | 'rounded' | 'editorial' | 'space';
 export type WorkshopIconStyle = 'outline' | 'rounded' | 'bold' | 'minimal';
 export type WorkshopAnimStyle = 'spring' | 'snappy' | 'float' | 'minimal';
+export type WorkshopGlassDepth = 'soft' | 'deep' | 'flat';
+export type WorkshopAnimSpeed = 'relaxed' | 'normal' | 'snappy' | 'instant';
 
 export interface WorkshopThemeConfig {
   bgPure: string;
@@ -249,6 +254,10 @@ export interface WorkshopThemeConfig {
   textPrimary: string;
   textSecondary: string;
   blurPx: number;
+  glassSat?: number; // 100..220 (%)
+  glassHighlight?: number; // 0..0.6 specular edge opacity
+  glassDepth?: WorkshopGlassDepth;
+  animSpeed?: WorkshopAnimSpeed;
   font: WorkshopFontId;
   iconStyle: WorkshopIconStyle;
   animStyle: WorkshopAnimStyle;
@@ -256,6 +265,9 @@ export interface WorkshopThemeConfig {
   isLight?: boolean;
   /** CSS background string (gradient/pattern) or compressed data:image/... URL */
   wallpaper?: string;
+  /** Optional vertical looping video (data:video/... for small videos or local:<key> stored in FinoDB) */
+  wallpaperVideo?: string;
+  wallpaperVideoVertical?: boolean;
   wallpaperBlur?: number;
   wallpaperDim?: number;
 }
@@ -293,7 +305,43 @@ export interface WorkshopStickerPackItem {
   stickers: WorkshopStickerEntry[];
 }
 
-export type WorkshopGameTemplate = 'trivia' | 'truth_dare' | 'word_guess';
+export type WorkshopIconShape = 'circle' | 'squircle' | 'sharp';
+
+export interface WorkshopIconSlots {
+  music?: string;
+  mail?: string;
+  mods?: string;
+  settings?: string;
+  tutorial?: string;
+  chats?: string;
+  contacts?: string;
+}
+
+export interface WorkshopIconPackItem {
+  id: string;
+  kind: 'icon_pack';
+  title: string;
+  description: string;
+  authorId: string;
+  authorName: string;
+  createdAt: number;
+  builtin?: boolean;
+  shape: WorkshopIconShape;
+  strokeWidth: number;
+  tintColor?: string;
+  glow?: boolean;
+  bgOpacity?: number;
+  /** Optional emoji or compressed data:image/... overrides per app button slot */
+  customIcons?: WorkshopIconSlots;
+}
+
+export type WorkshopGameTemplate =
+  | 'trivia'
+  | 'truth_dare'
+  | 'word_guess'
+  | 'duel1v1'
+  | 'pong1v1'
+  | 'penalties1v1';
 
 export interface WorkshopTriviaQuestion {
   q: string;
@@ -315,16 +363,22 @@ export interface WorkshopGameItem {
   authorName: string;
   createdAt: number;
   builtin?: boolean;
+  players?: '1v1' | 'chat';
   template: WorkshopGameTemplate;
   triviaQuestions?: WorkshopTriviaQuestion[];
   prompts?: string[];
   words?: WorkshopWordEntry[];
 }
 
-export type WorkshopItem = WorkshopThemeItem | WorkshopStickerPackItem | WorkshopGameItem;
+export type WorkshopItem =
+  | WorkshopThemeItem
+  | WorkshopIconPackItem
+  | WorkshopStickerPackItem
+  | WorkshopGameItem;
 
 export interface WorkshopCooldowns {
   lastThemeAt: number;
+  lastIconPackAt?: number;
   lastStickerPackAt: number;
   lastGameAt: number;
 }
@@ -552,6 +606,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   callWallpaper: 'anim-aurora',
   customCallWallpaperData: '',
   customCallWallpaperIsVideo: false,
+  menuWallpaper: 'default',
+  customMenuWallpaperData: '',
+  customMenuWallpaperIsVideo: false,
   smooth60Hz: true,
   bgmMode: 'off',
   bgmVolume: 38,
